@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/cloudwego/eino-ext/components/model/ark"
 	"github.com/cloudwego/eino-ext/components/tool/commandline"
@@ -42,6 +43,7 @@ func NewReportAgent(ctx context.Context, operator commandline.Operator) (adk.Age
 		utils.WithMaxTokens(15000),
 		utils.WithTemperature(0.1),
 		utils.WithTopP(1),
+		utils.WithDisableThinking(true),
 	)
 	if err != nil {
 		return nil, err
@@ -58,7 +60,7 @@ func NewReportAgent(ctx context.Context, operator commandline.Operator) (adk.Age
 		if err != nil {
 			return nil, err
 		}
-		imageReaderTool = tools.NewToolImageReader(visionModel)
+		imageReaderTool = tools.NewToolImageReader(visionModel, operator)
 	}
 
 	preprocess := []tools.ToolRequestPreprocess{tools.ToolRequestRepairJSON}
@@ -86,7 +88,8 @@ If the file contains charts or visualizations, the agent will reference them app
 3.  Summarize the key findings and insights.
 4.  Generate a clear and concise report that addresses the user's query.
 5.  If there are any charts or visualizations, refer to them in your report.
-6.  If work is done, must call SubmitResult tool before finishing.
+6.  After verification, you MUST call the 'submit_result' tool. Never finish with a plain-text response; the final action must be 'submit_result'.
+7.  The submit_result call must include is_success, result, and files. Put every generated deliverable in files using its /workspace path.
 `,
 		Model: cm,
 		ToolsConfig: adk.ToolsConfig{
@@ -125,6 +128,13 @@ If the file contains charts or visualizations, the agent will reference them app
 			if err != nil {
 				return nil, err
 			}
+			for _, file := range files {
+				rel, relErr := filepath.Rel(wd, file.Path)
+				if relErr != nil {
+					return nil, relErr
+				}
+				file.Path = filepath.ToSlash(filepath.Join(params.SandboxWorkDir, rel))
+			}
 
 			tpl := prompt.FromMessages(schema.Jinja2,
 				schema.SystemMessage(instruction),
@@ -141,7 +151,7 @@ Current Time: {{ current_time }}
 
 			msgs, err := tpl.Format(ctx, map[string]any{
 				"file_path":      fp,
-				"work_dir":       wd,
+				"work_dir":       params.SandboxWorkDir,
 				"work_dir_files": utils.ToJSONString(files),
 				"user_query":     utils.FormatInput(planExecuteResult),
 				"plan":           string(planStr),

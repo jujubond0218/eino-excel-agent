@@ -21,10 +21,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"os"
 
+	"github.com/cloudwego/eino-ext/components/tool/commandline"
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/components/tool"
 	"github.com/cloudwego/eino/schema"
@@ -48,12 +47,13 @@ var toolImageReaderInfo = &schema.ToolInfo{
 	}),
 }
 
-func NewToolImageReader(visionModel model.BaseChatModel) tool.InvokableTool {
-	return &localToolImageReader{visionModel: visionModel}
+func NewToolImageReader(visionModel model.BaseChatModel, operator commandline.Operator) tool.InvokableTool {
+	return &localToolImageReader{visionModel: visionModel, operator: operator}
 }
 
 type localToolImageReader struct {
 	visionModel model.BaseChatModel
+	operator    commandline.Operator
 }
 
 func (t *localToolImageReader) Info(ctx context.Context) (*schema.ToolInfo, error) {
@@ -72,15 +72,11 @@ func (t *localToolImageReader) InvokableRun(ctx context.Context, argumentsInJSON
 		return "", errors.New("missing parameters")
 	}
 
-	f, err := os.Open(params.ImagePath)
+	content, err := t.operator.ReadFile(ctx, params.ImagePath)
 	if err != nil {
 		return fmt.Sprintf("open file error: %v, file path: %v", err, params.ImagePath), nil
 	}
-	defer f.Close()
-	fc, err := io.ReadAll(f)
-	if err != nil {
-		return fmt.Sprintf("read file error: %v, file path: %v", err, params.ImagePath), nil
-	}
+	fc := []byte(content)
 
 	mimeType := http.DetectContentType(fc)
 	b64 := base64.StdEncoding.EncodeToString(fc)
