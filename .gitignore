@@ -1,0 +1,32 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Go build and test output
+bin/
+dist/
+*.test
+*.prof
+coverage.out
+
+# Python runtime used by generated tool code
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# IDE and operating-system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Agent runtime work directories. Keep the checked-in input placeholder and samples.
+playground/*
+!playground/input/
+!playground/input/.gitkeep
+!playground/test_data/
+!playground/test_data/**

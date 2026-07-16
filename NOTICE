@@ -1,0 +1,16 @@
+Eino Excel Agent
+
+This project is derived from the CloudWeGo Eino Examples project:
+https://github.com/cloudwego/eino-examples/tree/main/adk/multiagent/integration-excel-agent
+
+Upstream source commit:
+171220631fb7068ead50b7cd964b8c471647117d
+
+Copyright 2025 CloudWeGo Authors
+
+The upstream source is licensed under the Apache License, Version 2.0.
+The LICENSE file in this repository contains a copy of that license.
+
+Modifications in this repository include extracting the Excel Agent into an
+independent Go module, changing repository-local import paths, and replacing
+dependencies on helper packages that were private to the upstream monorepo.
