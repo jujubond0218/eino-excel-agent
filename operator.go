@@ -38,7 +38,7 @@ const (
 	defaultSandboxTimeout = 2 * time.Minute
 	defaultSandboxUID     = 10001
 	defaultSandboxGID     = 10001
-	containerWorkDir      = "/workspace"
+	containerWorkDir      = params.SandboxWorkDir
 )
 
 // DockerOperator is the only command/file operator used by the agent. Commands
@@ -198,6 +198,9 @@ func (d *DockerOperator) RunCommand(ctx context.Context, command []string) (*com
 
 	createCmd := exec.CommandContext(runCtx, d.dockerBinary, createArgs...)
 	if output, createErr := createCmd.CombinedOutput(); createErr != nil {
+		if runCtx.Err() != nil {
+			return nil, fmt.Errorf("sandbox command stopped: %w", runCtx.Err())
+		}
 		return nil, fmt.Errorf("failed to create sandbox container: %w: %s", createErr, strings.TrimSpace(string(output)))
 	}
 

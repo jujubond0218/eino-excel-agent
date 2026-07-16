@@ -13,6 +13,20 @@ Excel Agent is a "smart assistant who can understand Excel". It first breaks dow
 Before using this, you need to make some configurations:
 
 ### Env
+
+For local development, copy the template and fill in the provider values:
+
+```bash
+cp .env.example .env
+chmod 600 .env
+```
+
+The application loads `.env` automatically at startup. When the file exists,
+its values take precedence over stale variables in the current shell. The local
+`.env` is ignored by Git and must never contain a key intended for source
+control. Production deployments may omit it and inject the same variables
+through their process manager.
+
 ```
 //（required）Basic LLM Model Config，currently support Ark and OpenAI models.
 // Ark model config
@@ -26,6 +40,10 @@ export OPENAI_API_KEY=""       // (required）OpenAI Model API Key
 export OPENAI_MODEL=""         // (required）OpenAI Model name
 export OPENAI_BASE_URL=""      // (optional）OpenAI base_url
 export OPENAI_BY_AZURE="false" // (optional）OpenAI using Azure service or not
+export OPENAI_RESPONSE_FORMAT="json_schema" // json_schema, json_object, or none
+export OPENAI_DISABLE_THINKING="false"       // provider-specific thinking control
+export OPENAI_THINKING_FORMAT=""             // deepseek or qwen when thinking is disabled
+export OPENAI_MAX_RETRIES="0"                // retries transport failures only
 
 // Generated Python and shell commands always run in a disposable Docker sandbox.
 // The image name and per-command timeout are optional.
@@ -37,6 +55,79 @@ export ARK_VISION_API_KEY=""    // Ark Vision Model API Key
 export ARK_VISION_MODEL=""      // Ark Vision Model name
 export ARK_VISION_BASE_URL=""   // Ark Vision Model base_url
 export ARK_VISION_REGION=""     // Ark Vision Model region
+```
+
+Some OpenAI-compatible models expose a smaller subset of the OpenAI protocol.
+For DeepSeek models that reject `response_format=json_schema` or forced tool
+choice while thinking, use:
+
+```bash
+OPENAI_RESPONSE_FORMAT="json_object"
+OPENAI_DISABLE_THINKING="true"
+OPENAI_THINKING_FORMAT="deepseek"
+OPENAI_MAX_RETRIES="2"
+```
+
+For Qwen3.6 through an OpenAI-compatible relay, use:
+
+```bash
+OPENAI_MODEL="Qwen3.6-35B-A3B"
+OPENAI_RESPONSE_FORMAT="json_object"
+OPENAI_DISABLE_THINKING="true"
+OPENAI_THINKING_FORMAT="qwen"
+OPENAI_MAX_RETRIES="2"
+```
+
+These compatibility switches only affect model calls that request structured
+output or explicitly request thinking to be disabled. Native OpenAI-compatible
+defaults remain `json_schema` and no provider-specific `thinking` field.
+`OPENAI_MAX_RETRIES` only retries replayable requests that fail at the network
+transport layer; HTTP errors such as 400 are returned immediately.
+
+### Manual end-to-end test
+
+From the repository root, verify the non-secret model settings:
+
+```bash
+grep -E '^(OPENAI_MODEL|OPENAI_BASE_URL|OPENAI_RESPONSE_FORMAT|OPENAI_DISABLE_THINKING|OPENAI_THINKING_FORMAT|OPENAI_MAX_RETRIES)=' .env
+```
+
+Check the sandbox image, sample input, and Go code:
+
+```bash
+docker image inspect eino-excel-sandbox:py310 >/dev/null
+test -f playground/input/questions.csv
+go test ./...
+go vet ./...
+```
+
+Run the full agent:
+
+```bash
+go run .
+```
+
+A successful run reaches `planner`, `executor`, `replanner`, and `Report`, calls
+`submit_result`, and finishes by printing `task output directory: ...` without a
+400, EOF, permission error, or repeated-plan loop. Copy that printed directory
+into `TASK_DIR`, then verify the deliverables:
+
+```bash
+TASK_DIR="$(pwd)/playground/PASTE-TASK-UUID-HERE"
+test -f "$TASK_DIR/first_column.csv"
+test -f "$TASK_DIR/final_report.json"
+wc -l "$TASK_DIR/first_column.csv"
+head -n 1 "$TASK_DIR/first_column.csv"
+tail -n 4 "$TASK_DIR/first_column.csv"
+python3 -m json.tool "$TASK_DIR/final_report.json"
+```
+
+For the bundled `questions.csv` test, the expected CSV has 25 lines: one `type`
+header, 20 `multiple-choice` rows, and four final `short-answer` rows. The JSON
+report must contain `"is_success": true`. To recheck host isolation separately:
+
+```bash
+go test -run TestDockerOperatorIsolationAndExcelRuntime -v .
 ```
 
 ### Build the execution sandbox

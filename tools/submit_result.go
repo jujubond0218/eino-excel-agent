@@ -20,6 +20,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"github.com/bytedance/sonic"
 	"github.com/cloudwego/eino-ext/components/tool/commandline"
@@ -39,12 +40,14 @@ var (
 		Desc: "When all steps are completed without obvious problems, call this tool to end the task and report the final execution results to the user.",
 		ParamsOneOf: schema.NewParamsOneOfByParams(map[string]*schema.ParameterInfo{
 			"is_success": {
-				Type: schema.Boolean,
-				Desc: "success or not，true/false",
+				Type:     schema.Boolean,
+				Desc:     "success or not，true/false",
+				Required: true,
 			},
 			"result": {
-				Type: schema.String,
-				Desc: "Task execution process and result",
+				Type:     schema.String,
+				Desc:     "Task execution process and result",
+				Required: true,
 			},
 			"files": {
 				Type: schema.Array,
@@ -64,12 +67,13 @@ If there are many documents that meet the original needs of users, the report in
 						},
 					},
 				},
+				Required: true,
 			},
 		}),
 	}
 
 	SubmitResultReturnDirectly = map[string]bool{
-		"SubmitResult": true,
+		"submit_result": true,
 	}
 )
 
@@ -89,6 +93,12 @@ func (t *submitResultTool) InvokableRun(ctx context.Context, argumentsInJSON str
 	args := &generic.SubmitResult{}
 	if err := sonic.Unmarshal([]byte(argumentsInJSON), args); err != nil {
 		return "", err
+	}
+	if args.IsSuccess == nil {
+		return "", fmt.Errorf("is_success is required")
+	}
+	if strings.TrimSpace(args.Result) == "" {
+		return "", fmt.Errorf("result is required")
 	}
 
 	plan, _ := utils.GetSessionValue[*generic.Plan](ctx, planexecute.PlanSessionKey)

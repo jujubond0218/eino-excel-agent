@@ -53,6 +53,7 @@ func NewExecutor(ctx context.Context, operator commandline.Operator) (adk.Agent,
 		utils.WithMaxTokens(4096),
 		utils.WithTemperature(float32(0)),
 		utils.WithTopP(float32(0)),
+		utils.WithDisableThinking(true),
 	)
 	if err != nil {
 		return nil, err

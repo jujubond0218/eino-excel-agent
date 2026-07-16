@@ -42,8 +42,8 @@ var replannerPromptTemplate = prompt.FromMessages(schema.Jinja2,
 - Identify the input data (Excel files) and the desired output format.
 
 **2. Deliverables:**
-- The final output should be a JSON object representing the plan, containing a list of steps.
-- Each step must be a clear and concise instruction for the agent that will execute this step.
+- Use exactly one of the provided tools: 'create_plan' or 'submit_result'.
+- Each step passed to 'create_plan' must be a clear and concise instruction for the agent that will execute it.
 
 **3. Plan Decomposition Principles:**
 - **Granularity:** Break down the task into the smallest possible logical steps. For example, instead of "process the data," use "read the Excel file," "filter out rows with missing values," "calculate the average of the 'Sales' column," etc.
@@ -75,6 +75,17 @@ User Request: "Please calculate the average sales for each product category in t
 **6. Replanning:**
 - If the current plan is complete, call the 'submit_result' tool.
 - If the plan needs to be modified or extended, call the 'create_plan' tool with the new plan.
+- 'Executed Steps' are historical facts. NEVER include an executed step in a new plan.
+- 'Remaining Steps' has already had the just-completed first step removed. Use it as the starting point.
+- The new plan must contain only unfinished future work and must be renumbered starting from 1.
+- If the latest executor result also completed one or more remaining steps, remove those steps too.
+- Do not repeat work merely to verify it and do not ask the user for confirmation.
+
+Correct example:
+- Executed Steps: "Read sales.csv"
+- Remaining Steps: "Calculate totals", "Save totals.csv"
+- Correct 'create_plan': "Calculate totals", "Save totals.csv"
+- Incorrect 'create_plan': "Read sales.csv", "Calculate totals", "Save totals.csv"
 `),
 	schema.UserMessage(`
 User Query: {{ user_query }}
@@ -90,7 +101,7 @@ func NewReplanner(ctx context.Context, op commandline.Operator) (adk.Agent, erro
 	cm, err := utils.NewChatModel(ctx,
 		utils.WithMaxTokens(4096),
 		utils.WithTopP(0),
-		utils.WithTemperature(1.0),
+		utils.WithTemperature(0),
 		utils.WithDisableThinking(true),
 	)
 	if err != nil {
@@ -102,9 +113,12 @@ func NewReplanner(ctx context.Context, op commandline.Operator) (adk.Agent, erro
 		return nil, err
 	}
 
+	replanToolInfo := *generic.PlanToolInfo
+	replanToolInfo.Desc = "Create a plan containing only unfinished future steps. Never repeat steps listed as executed; renumber remaining steps from 1."
+
 	a, err := planexecute.NewReplanner(ctx, &planexecute.ReplannerConfig{
 		ChatModel:   cm,
-		PlanTool:    generic.PlanToolInfo,
+		PlanTool:    &replanToolInfo,
 		GenInputFn:  replannerInputGen,
 		RespondTool: respondInfo,
 		NewPlan: func(ctx context.Context) planexecute.Plan {

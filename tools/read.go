@@ -44,7 +44,7 @@ For xlsx files, each sheet's information will be returned sequentially upon a si
 		},
 		"n_rows": {
 			Type: schema.Integer,
-			Desc: "Number of rows to read, -1 means reading from start_row to the end of the file, default is 20 rows. For xlsx, xls, and xlsm files, the default is 10 rows.",
+			Desc: "Number of rows to read, -1 means reading from start_row to the end of the file, default is 100 rows. For xlsx, xls, and xlsm files, the default is 10 rows.",
 		},
 	}),
 }
@@ -76,15 +76,19 @@ func (r *readFile) InvokableRun(ctx context.Context, argumentsInJSON string, opt
 	if input.Path == "" {
 		return "path can not be empty", nil
 	}
-	if input.StartRow <= 0 {
-		input.StartRow = 1
+	startIndex, endIndex, readToEnd, err := readFileRange(input.StartRow, input.NRows)
+	if err != nil {
+		return "", err
 	}
-	if input.NRows <= 0 {
-		input.NRows = 20
+	var condition string
+	if readToEnd {
+		condition = fmt.Sprintf("idx >= %d", startIndex)
+	} else {
+		condition = fmt.Sprintf("%d <= idx < %d", startIndex, endIndex)
 	}
 	o := tool.GetImplSpecificOptions(&options{op: r.op})
-	cmd := fmt.Sprintf("python3 -c \"import sys; lines = (line for idx, line in enumerate(open(sys.argv[1], encoding='utf-8')) if %d <= idx < %d); print(''.join(lines))\" %s",
-		input.StartRow, input.StartRow+input.NRows, input.Path)
+	cmd := fmt.Sprintf("python3 -c \"import sys; lines = (line for idx, line in enumerate(open(sys.argv[1], encoding='utf-8')) if %s); print(''.join(lines))\" %s",
+		condition, input.Path)
 	content, err := o.op.RunCommand(ctx, []string{cmd})
 	if err != nil {
 		if strings.HasPrefix(err.Error(), "internal error") {
@@ -93,4 +97,22 @@ func (r *readFile) InvokableRun(ctx context.Context, argumentsInJSON string, opt
 		return "", err
 	}
 	return utils.FormatCommandOutput(content), nil
+}
+
+func readFileRange(startRow, nRows int) (startIndex, endIndex int, readToEnd bool, err error) {
+	if startRow <= 0 {
+		startRow = 1
+	}
+	if nRows == 0 {
+		nRows = 100
+	}
+	if nRows < -1 {
+		return 0, 0, false, fmt.Errorf("n_rows must be -1 or a positive integer")
+	}
+
+	startIndex = startRow - 1
+	if nRows == -1 {
+		return startIndex, 0, true, nil
+	}
+	return startIndex, startIndex + nRows, false, nil
 }

@@ -53,22 +53,19 @@ func ListDir(dir string) ([]*SubmitResultFile, error) {
 			return err
 		}
 		if strings.HasPrefix(d.Name(), ".") {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
 			return nil
 		}
 		if path == dir {
 			return nil
 		}
 		if d.IsDir() {
-			next := filepath.Join(dir, d.Name())
-			nextResp, err := ListDir(next)
-			if err != nil {
-				return err
-			}
-			resp = append(resp, nextResp...)
 			return nil
 		}
 		resp = append(resp, &SubmitResultFile{
-			Path: filepath.Join(filepath.Dir(dir), d.Name()),
+			Path: path,
 		})
 		return nil
 	})

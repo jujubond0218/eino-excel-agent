@@ -78,7 +78,7 @@ Notice:
 			},
 		},
 		GenModelInput: func(ctx context.Context, instruction string, input *adk.AgentInput) ([]adk.Message, error) {
-			wd, ok := params.GetTypedContextParams[string](ctx, params.WorkDirSessionKey)
+			_, ok := params.GetTypedContextParams[string](ctx, params.WorkDirSessionKey)
 			if !ok {
 				return nil, fmt.Errorf("work dir not found")
 			}
@@ -91,7 +91,7 @@ CurrentTime: {{ current_time }}
 `))
 
 			msgs, err := tpl.Format(ctx, map[string]any{
-				"working_dir":  wd,
+				"working_dir":  params.SandboxWorkDir,
 				"user_query":   utils.FormatInput(input.Messages),
 				"current_time": utils.GetCurrentTime(),
 			})
