@@ -27,6 +27,7 @@ Thumbs.db
 # Agent runtime work directories. Keep the checked-in input placeholder and samples.
 playground/*
 !playground/input/
+playground/input/*
 !playground/input/.gitkeep
 !playground/test_data/
 !playground/test_data/**

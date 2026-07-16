@@ -58,7 +58,7 @@ func NewReportAgent(ctx context.Context, operator commandline.Operator) (adk.Age
 		if err != nil {
 			return nil, err
 		}
-		imageReaderTool = tools.NewToolImageReader(visionModel)
+		imageReaderTool = tools.NewToolImageReader(visionModel, operator)
 	}
 
 	preprocess := []tools.ToolRequestPreprocess{tools.ToolRequestRepairJSON}

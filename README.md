@@ -27,11 +27,10 @@ export OPENAI_MODEL=""         // (required）OpenAI Model name
 export OPENAI_BASE_URL=""      // (optional）OpenAI base_url
 export OPENAI_BY_AZURE="false" // (optional）OpenAI using Azure service or not
 
-//（optional）Python executable path，default using system python.
-// It's recommended to use venv, and install pandas / numpy / matplotlib / openpyxl before lanunching this agent.
-// When the code written by CodeAgent fails to run due to lack of dependencies, the pip command may be used to try to install dependencies. 
-// At this time, if you use python in the system environment, it may be blocked, causing the Excel Agent to fail to run and exit.
-export EXCEL_AGENT_PYTHON_EXECUTABLE_PATH="python"
+// Generated Python and shell commands always run in a disposable Docker sandbox.
+// The image name and per-command timeout are optional.
+export EXCEL_AGENT_SANDBOX_IMAGE="eino-excel-sandbox:py310"
+export EXCEL_AGENT_SANDBOX_TIMEOUT="2m"
 
 //（optional）Vision Model Config，default null, which ImagepReader tool in ReportAgent will not activate.
 export ARK_VISION_API_KEY=""    // Ark Vision Model API Key
@@ -39,6 +38,24 @@ export ARK_VISION_MODEL=""      // Ark Vision Model name
 export ARK_VISION_BASE_URL=""   // Ark Vision Model base_url
 export ARK_VISION_REGION=""     // Ark Vision Model region
 ```
+
+### Build the execution sandbox
+
+Docker must be running before the agent starts. Build the image once from the
+repository root:
+
+```bash
+docker build -f Dockerfile.sandbox -t eino-excel-sandbox:py310 .
+```
+
+The image contains the Python dependencies pinned in `requirements.txt`.
+Generated commands have no network, run as UID 10001, can only write to the
+current task directory, and are limited to one CPU, 1 GiB memory, 128 processes,
+and two minutes per command. The agent fails closed if Docker or the sandbox
+image is unavailable; it never falls back to host execution.
+
+The repository-local `.venv` is optional and is only useful for manual local
+experiments. CodeAgent does not execute it.
 
 ### Input 
 The input for Excel Agent is a description of user requirements and a series of files to be processed:

@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/cloudwego/eino-ext/components/tool/commandline"
 	"github.com/cloudwego/eino/adk"
 	"github.com/cloudwego/eino/adk/prebuilt/planexecute"
 	"github.com/cloudwego/eino/schema"
@@ -55,7 +56,12 @@ func main() {
 	traceCloseFn, startSpanFn := trace.AppendCozeLoopCallbackIfConfigured(ctx)
 	defer traceCloseFn(ctx)
 
-	agent, err := newExcelAgent(ctx)
+	operator, err := NewDockerOperatorFromEnv(ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	agent, err := newExcelAgent(ctx, operator)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -93,6 +99,9 @@ func main() {
 	if err = os.CopyFS(workdir, os.DirFS(inputFileDir)); err != nil {
 		log.Fatal(err)
 	}
+	if err = operator.PrepareWorkDir(workdir); err != nil {
+		log.Fatal(err)
+	}
 
 	previews, err := generic.PreviewPath(workdir)
 	if err != nil {
@@ -101,7 +110,7 @@ func main() {
 
 	ctx = params.InitContextParams(ctx)
 	params.AppendContextParams(ctx, map[string]interface{}{
-		params.FilePathSessionKey:            inputFileDir,
+		params.FilePathSessionKey:            workdir,
 		params.WorkDirSessionKey:             workdir,
 		params.UserAllPreviewFilesSessionKey: utils.ToJSONString(previews),
 		params.TaskIDKey:                     uuid,
@@ -150,9 +159,7 @@ func main() {
 	time.Sleep(time.Second * 30)
 }
 
-func newExcelAgent(ctx context.Context) (adk.Agent, error) {
-	operator := &LocalOperator{}
-
+func newExcelAgent(ctx context.Context, operator commandline.Operator) (adk.Agent, error) {
 	p, err := planner.NewPlanner(ctx, operator)
 	if err != nil {
 		return nil, err
